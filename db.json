@@ -1,12 +1,14 @@
 {
   "users": [
     {
-      "username": "admin",
-      "passwordHash": "$2b$10$2lNnoXK8pxLelYwhFw3PW.wzmT0Xke9I.2mS/RNOqzH5Wa2SKdY.G"
+      "username": "acom",
+      "passwordHash": "$2b$10$2lNnoXK8pxLelYwhFw3PW.wzmT0Xke9I.2mS/RNOqzH5Wa2SKdY.G",
+      "tenant": "ACOM"
     },
     {
-      "username": "abhi",
-      "passwordHash": "$2b$10$2lNnoXK8pxLelYwhFw3PW.wzmT0Xke9I.2mS/RNOqzH5Wa2SKdY.G"
+      "username": "rms",
+      "passwordHash": "$2b$10$2lNnoXK8pxLelYwhFw3PW.wzmT0Xke9I.2mS/RNOqzH5Wa2SKdY.G",
+      "tenant": "RMS"
     }
   ]
 }

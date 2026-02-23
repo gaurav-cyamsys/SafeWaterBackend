@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const fs = require('fs').promises;
 const path = require('path');
 const { JWT_SECRET } = require('../middleware/auth');
+const { resolveTenantInfo } = require('../services/tenantService');
 const logger = require('../services/logger');
 
 const router = express.Router();
@@ -64,9 +65,15 @@ router.post('/login', async (req, res) => {
       });
     }
 
+    const tenantInfo = resolveTenantInfo(user);
+
     // Generate JWT token (valid for 1 hour)
     const token = jwt.sign(
-      { username: user.username },
+      {
+        username: user.username,
+        tenant: tenantInfo.tenant,
+        ftpBaseDir: tenantInfo.ftpBaseDir
+      },
       JWT_SECRET,
       { expiresIn: '1h' }
     );
@@ -77,7 +84,9 @@ router.post('/login', async (req, res) => {
       data: {
         token,
         expiresIn: '1h',
-        username: user.username
+        username: user.username,
+        tenant: tenantInfo.tenant,
+        ftpBaseDir: tenantInfo.ftpBaseDir
       }
     });
 
@@ -94,7 +103,7 @@ router.post('/login', async (req, res) => {
 // POST /auth/register
 router.post('/register', async (req, res) => {
   try {
-    const { username, password } = req.body;
+    const { username, password, tenant, ftpBaseDir } = req.body;
 
     if (!username || !password) {
       return res.status(400).json({
@@ -128,19 +137,32 @@ router.post('/register', async (req, res) => {
     const saltRounds = 10;
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
-    // Add new user
-    db.users.push({
+    const newUser = {
       username,
       passwordHash
-    });
+    };
+
+    if (typeof tenant === 'string' && tenant.trim()) {
+      newUser.tenant = tenant.trim();
+    }
+
+    if (typeof ftpBaseDir === 'string' && ftpBaseDir.trim()) {
+      newUser.ftpBaseDir = ftpBaseDir.trim();
+    }
+
+    db.users.push(newUser);
 
     await writeDatabase(db);
+
+    const tenantInfo = resolveTenantInfo(newUser);
 
     res.status(201).json({
       success: true,
       message: 'User created successfully',
       data: {
-        username
+        username,
+        tenant: tenantInfo.tenant,
+        ftpBaseDir: tenantInfo.ftpBaseDir
       }
     });
 

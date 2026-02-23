@@ -9,6 +9,8 @@
   "dependencies": {
     "basic-ftp": "^5.0.5",
     "bcryptjs": "^3.0.2",
+    "@aws-sdk/client-dynamodb": "^3.908.0",
+    "@aws-sdk/lib-dynamodb": "^3.908.0",
     "cors": "^2.8.5",
     "dotenv": "^17.2.2",
     "express": "^5.1.0",

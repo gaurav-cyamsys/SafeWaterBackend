@@ -6,6 +6,8 @@ require('dotenv').config({ quiet: true });
 const authRoute = require('./src/routes/auth');
 const firmwareRoute = require('./src/routes/firmware');
 const configRoute = require('./src/routes/config');
+const dataRoute = require('./src/routes/data');
+const deviceRoute=require('./src/routes/device')
 const errorHandler = require('./src/middleware/errorHandler');
 const logger = require('./src/services/logger');
 
@@ -48,7 +50,8 @@ app.get('/', (req, res) => {
 app.use('/auth', authRoute);
 app.use('/firmware', firmwareRoute);
 app.use('/config', configRoute);
-
+app.use('/api/data',dataRoute)
+app.use('/api/device',deviceRoute);
 // 404 handler
 app.use((req, res) => {
   res.status(404).json({

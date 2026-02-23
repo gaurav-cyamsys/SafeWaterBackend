@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { resolveTenantInfo } = require('../services/tenantService');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
 
@@ -22,7 +23,8 @@ const authenticateToken = (req, res, next) => {
         data: null
       });
     }
-    req.user = user;
+    const tenantInfo = resolveTenantInfo(user);
+    req.user = { ...user, ...tenantInfo };
     next();
   });
 };

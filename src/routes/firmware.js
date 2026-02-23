@@ -1,16 +1,24 @@
 const express = require('express');
 const multer = require('multer');
+const path = require('path');
 const FTPClient = require('../ftpClient');
 const { authenticateToken } = require('../middleware/auth');
 const logger = require('../services/logger');
 
 const router = express.Router();
 
+const getFirmwareDir = (req) => {
+  if (!req.user?.ftpBaseDir) {
+    throw new Error('FTP base directory is not configured for this user');
+  }
+  return path.posix.join(req.user.ftpBaseDir, 'FirmwareFiles');
+};
+
 // Configure multer for memory storage, single file only
 const upload = multer({ 
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 1024 * 1024 // 1 MB limit
+    fileSize: 2 * 1024 * 1024 // 2 MB limit
   }
 });
 
@@ -21,7 +29,7 @@ router.get('/list', authenticateToken, async (req, res) => {
   try {
     await ftpClient.connect();
 
-    const firmwareDir = `${process.env.FTP_BASE_DIR}/FirmwareFiles`;
+    const firmwareDir = getFirmwareDir(req);
     const files = await ftpClient.listFiles(firmwareDir);
     
     if (files.length === 0) {
@@ -75,9 +83,9 @@ router.delete('/delete', authenticateToken, async (req, res) => {
 
     await ftpClient.connect();
 
-    const firmwareDir = `${process.env.FTP_BASE_DIR}/FirmwareFiles`;
+    const firmwareDir = getFirmwareDir(req);
     const fileName = `FR_${version}.bin`;
-    const filePath = `${firmwareDir}/${fileName}`;
+    const filePath = path.posix.join(firmwareDir, fileName);
 
     const fileExists = await ftpClient.fileExists(filePath);
     if (!fileExists) {
@@ -154,11 +162,11 @@ router.post('/upload', authenticateToken, upload.single('file'), async (req, res
 
     await ftpClient.connect();
 
-    const firmwareDir = `${process.env.FTP_BASE_DIR}/FirmwareFiles`;
+    const firmwareDir = getFirmwareDir(req);
     await ftpClient.ensureDirectory(firmwareDir);
 
     const fileName = `FR_${version}.bin`;
-    const remotePath = `${firmwareDir}/${fileName}`;
+    const remotePath = path.posix.join(firmwareDir, fileName);
     const exists = await ftpClient.fileExists(remotePath);
 
     if (exists) {
@@ -240,9 +248,9 @@ router.put('/replace', authenticateToken, upload.single('file'), async (req, res
 
     await ftpClient.connect();
 
-    const firmwareDir = `${process.env.FTP_BASE_DIR}/FirmwareFiles`;
+    const firmwareDir = getFirmwareDir(req);
     const fileName = `FR_${version}.bin`;
-    const remotePath = `${firmwareDir}/${fileName}`;
+    const remotePath = path.posix.join(firmwareDir, fileName);
 
     // Only allow replace if file exists
     const exists = await ftpClient.fileExists(remotePath);

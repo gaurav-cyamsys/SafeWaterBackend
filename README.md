@@ -8,6 +8,7 @@ A Node.js Express server for managing device configurations and firmware files v
 - Firmware upload with version management
 - Device configuration management
 - FTP integration with DriveHQ
+- Tenant-specific FTP directory isolation (ACOM vs RMS)
 - Bcrypt password hashing
 - File upload handling with Multer
 
@@ -24,6 +25,9 @@ FTP_HOST=ftp.drivehq.com
 FTP_PORT=21
 FTP_USERNAME=tushar_alase1
 FTP_PASSWORD=Tushar@1234
+FTP_BASE_DIR=/OTA
+FTP_ACOM_BASE_DIR=/OTA/ACOM
+FTP_RMS_BASE_DIR=/OTA/RMS
 JWT_SECRET=your-super-secret-jwt-key-change-in-production
 PORT=3000
 ```
@@ -37,9 +41,22 @@ npm start
 
 ```
 FTP ROOT
-├── ConfigFiles/     (contains per-device JSON configs)
-└── FirmwareFiles/   (contains firmware binaries)
+├── ACOM/
+│   ├── ConfigFiles/     (ACOM device JSON configs)
+│   └── FirmwareFiles/   (ACOM firmware binaries)
+└── RMS/
+    ├── ConfigFiles/     (RMS device JSON configs)
+    └── FirmwareFiles/   (RMS firmware binaries)
 ```
+
+Each authenticated user is mapped to a tenant (e.g., `ACOM`, `RMS`). Their JWT token now includes the tenant name and resolved `ftpBaseDir`, and every FTP operation is scoped to that directory tree only.
+
+### Tenant Configuration
+
+- Set `FTP_BASE_DIR` to the FTP root that contains all tenant folders.
+- Optionally override individual tenants with `FTP_<TENANT>_BASE_DIR`. Example: `FTP_ACOM_BASE_DIR=/OTA/custom_acom_root`.
+- When registering users (or editing `db.json`), set the `tenant` field to `ACOM` or `RMS`. You can also supply a custom `ftpBaseDir` per user if needed.
+- The backend automatically joins `ConfigFiles`/`FirmwareFiles` relative to the assigned tenant directory so users cannot traverse outside their scope.
 
 ### Config File Format
 
@@ -60,12 +77,12 @@ Example: `ACOM_D1.json`
 
 #### Login
 - **POST** `/auth/login`
-- **Body**: `{ "username": "admin", "password": "secret" }`
-- **Response**: JWT token valid for 1 hour
+- **Body**: `{ "username": "acom", "password": "secret" }`
+- **Response**: JWT token valid for 1 hour, including `tenant` and `ftpBaseDir` fields
 
 #### Register
 - **POST** `/auth/register`
-- **Body**: `{ "username": "newuser", "password": "password123" }`
+- **Body**: `{ "username": "newuser", "password": "password123", "tenant": "ACOM" }`
 - **Response**: Success confirmation
 
 ### Protected Endpoints (Require JWT Token)
@@ -103,6 +120,16 @@ Example: `ACOM_D1.json`
 - **Headers**: `Authorization: Bearer <jwt-token>`
 - **Body**: `{ "DEVICE_ID": "ACOM_D1" }`
 - **Response**: Deletion confirmation
+
+#### List Devices (DynamoDB)
+- **GET** `/api/device/list`
+- **Headers**: `Authorization: Bearer <jwt-token>`
+- **Response**: Array of device IDs filtered by your tenant using the `D_type-DT-index` GSI
+
+#### Fetch Device Telemetry (DynamoDB)
+- **GET** `/api/data?device=<DEVICE_NAME>&page=1&last_key=<timestamp>`
+- **Headers**: `Authorization: Bearer <jwt-token>`
+- **Response**: Paginated telemetry for the requested device, only if it belongs to your tenant
 
 ## Usage Examples
 
@@ -159,8 +186,10 @@ curl -X DELETE http://localhost:3000/config/delete \
 
 ## Default Credentials
 
-- **Username**: `admin`
-- **Password**: `secret`
+- **ACOM**: `username=acom`, `password=secret`
+- **RMS**: `username=rms`, `password=secret`
+
+Both accounts are limited to their respective directories. Update `db.json` or use the register endpoint to change passwords or add more tenant-scoped users.
 
 ## Firmware Naming Convention
 
